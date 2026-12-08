@@ -558,12 +558,19 @@ def main():
         if f.name in ("qprep.inp", "qfep.inp"):
             shutil.copy(f, args.dst) if f.name == "qfep.inp" else None
             continue
-        text, keep, inside = f.read_text().splitlines(), [], False
+        text, keep, inside, sequence = f.read_text().splitlines(), [], False, False
         for line in text:
             if line.strip().startswith("["):
                 inside = line.strip().lower() == "[distance_restraints]"
+                sequence = line.strip().lower() == "[sequence_restraints]"
             elif inside and line.strip():
                 continue                                          # the LIG-LID pair restraints
+            elif sequence and line.strip():
+                # A restraint over LIG + LID (the centre of the ligands, water leg) now covers the
+                # hybrid ligand, which has fewer atoms; left as it was it would take in solvent.
+                r = line.split()
+                if r[0].isdigit() and r[1].isdigit() and int(r[1]) - int(r[0]) + 1 == len(lig) + len(lid):
+                    line = line.replace(r[1], str(int(r[0]) + len(names) - 1), 1)
             keep.append(line)
         (args.dst / f.name).write_text("\n".join(keep) + "\n")
 
